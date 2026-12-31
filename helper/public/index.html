@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Add a video</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #2b5fd9; }
+  body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 20px; }
+  h1 { margin-bottom: 4px; }
+  .sub { color: #888; font-size: .9rem; }
+  form { display: flex; flex-direction: column; gap: 14px; margin: 24px 0; }
+  label { display: flex; flex-direction: column; gap: 4px; }
+  label.inline { flex-direction: row; gap: 8px; align-items: center; }
+  input[type=text], input[type=number], input[type=date] { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: transparent; }
+  button { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; align-self: flex-start; }
+  button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .job { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+  .bar div { height: 100%; background: var(--accent); }
+  .error { color: #d33; }
+</style></head>
+<body>
+<h1>Add a video</h1>
+<p class="sub">Converts on this Mac and uploads to {{STORE}}. Keep this window open until it finishes; the Mac stays awake by itself.</p>
+
+<form id="f">
+  <div><button type="button" class="secondary" id="choose">Choose video file…</button> <span id="picked" class="sub"></span></div>
+  <label>Title <input type="text" name="title" required></label>
+  <label>Year <input type="number" name="year" min="1900" max="2100" required></label>
+  <label>Date (optional, for ordering) <input type="date" name="date"></label>
+  <label>Video password (optional) <input type="text" name="password" autocomplete="off" placeholder="Leave empty for no extra password"></label>
+  <label class="inline"><input type="checkbox" name="embed"> Allow embedding on other websites</label>
+  <button type="submit">Convert and upload</button>
+  <p id="msg" class="error"></p>
+</form>
+
+<h2>Progress</h2>
+<div id="jobs"><p class="sub">Nothing yet.</p></div>
+<p class="sub">When a video is done, set its thumbnail on the site's admin page.</p>
+
+<script>
+let file = null;
+const f = document.getElementById('f');
+document.getElementById('choose').onclick = async () => {
+  const r = await (await fetch('/api/choose', { method: 'POST' })).json();
+  if (r.cancelled) return;
+  file = r.file;
+  document.getElementById('picked').textContent = `${r.name} · ${Math.round(r.duration / 60)} min · ${r.width}×${r.height}`;
+  if (!f.title.value) f.title.value = r.guessTitle;
+  if (!f.year.value) f.year.value = r.guessYear;
+  if (!f.date.value && r.guessDate) f.date.value = r.guessDate;
+};
+f.onsubmit = async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('msg');
+  if (!file) { msg.textContent = 'Choose a video file first.'; return; }
+  const body = { file, title: f.title.value, year: f.year.value, date: f.date.value, password: f.password.value, embed: f.embed.checked };
+  const r = await fetch('/api/add', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) { msg.textContent = (await r.json()).error; return; }
+  msg.textContent = ''; f.reset(); file = null; document.getElementById('picked').textContent = '';
+  poll();
+};
+const label = { queued: 'Waiting', converting: 'Converting', uploading: 'Uploading', saving: 'Saving', done: 'Done', failed: 'Failed' };
+async function poll() {
+  const jobs = await (await fetch('/api/jobs')).json();
+  const el = document.getElementById('jobs');
+  if (jobs.length) el.innerHTML = jobs.map((j) => `<div class="job"><strong></strong> <span class="sub">${label[j.stage] || j.stage} ${j.stage === 'done' || j.stage === 'failed' ? '' : Math.round((j.fraction || 0) * 100) + '%'}</span>
+    <div class="bar"><div style="width:${Math.round((j.stage === 'done' ? 1 : j.fraction || 0) * 100)}%"></div></div>
+    ${j.error ? '<p class="error"></p>' : ''}</div>`).join('');
+  el.querySelectorAll('.job').forEach((d, i) => {
+    d.querySelector('strong').textContent = jobs[i].title;
+    if (jobs[i].error) d.querySelector('.error').textContent = jobs[i].error;
+  });
+  if (jobs.some((j) => !['done', 'failed'].includes(j.stage))) setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body></html>

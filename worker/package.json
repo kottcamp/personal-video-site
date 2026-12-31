@@ -1,0 +1,12 @@
+{
+  "name": "personal-videos-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "postinstall": "cp node_modules/hls.js/dist/hls.min.js public/static/hls.min.js"
+  },
+  "devDependencies": { "wrangler": "^4" },
+  "dependencies": { "hls.js": "^1.6" }
+}

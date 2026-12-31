@@ -1,0 +1,11 @@
+{
+  "name": "personal-video-site",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "upload": "node helper/server.js",
+    "test": "node --test test/*.test.mjs"
+  }
+}

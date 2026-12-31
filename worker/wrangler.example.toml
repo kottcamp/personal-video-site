@@ -1,0 +1,25 @@
+# Template. `node setup.mjs configure` writes wrangler.toml from this; wrangler.toml is not committed.
+name = "{{NAME}}"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+account_id = "{{ACCOUNT_ID}}"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "{{HOST}}", custom_domain = true }]
+
+# Static files (styles, player script). Everything else goes through the Worker.
+[assets]
+directory = "public"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "{{BUCKET}}"
+
+[vars]
+SITE_TITLE = "{{TITLE}}"
+# Filled in by `node setup.mjs admin`:
+ACCESS_TEAM_DOMAIN = "{{TEAM}}"
+ACCESS_AUD = "{{AUD}}"
+ADMIN_EMAILS = "{{EMAIL}}"
+
+# Secrets SECRET and SITE_PASSWORD_HASH are stored by Cloudflare, never in this file.
